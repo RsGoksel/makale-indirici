@@ -1,66 +1,130 @@
 # Makale İndirici
 
-Excel/CSV listenizdeki akademik yayınların PDF'lerini, **kendi kurumsal erişiminizle**
-(YTÜ / Duke aboneliği) toplu olarak indirir.
+Scopus/Zotero listenizdeki akademik yayınların tam metin PDF'lerini toplu indirir.
+Tek tek tıklamak yerine listeyi verip bırakıyorsunuz.
 
-Tek tek tıklayıp indirmek yerine listeyi verip bırakıyorsunuz.
+İki kanal var:
+
+| Kanal | Ne yapar | Erişim gerekir mi |
+|---|---|---|
+| **Açık erişim** | Yayıncının/yazarın serbest bıraktığı kopyaları bulur | Hayır |
+| **Kurumsal** | Sizin YTÜ/Duke aboneliğinizle indirir | Evet, sizin girişiniz |
+| **Elsevier API** | 10.1016 makalelerini resmî kanaldan indirir | Ücretsiz API anahtarı |
 
 ---
 
-## Kurulum (bir kez, ~3 dakika)
-
-Python 3.9+ kurulu olmalı. Sonra terminalde:
+## Hızlı başlangıç
 
 ```bash
+git clone https://github.com/RsGoksel/makale-indirici
+cd makale-indirici
 pip install -r requirements.txt
 playwright install chromium
 ```
 
-## Kullanım
-
-1. Yayın listenizi (Scopus/Zotero'dan aldığınız `.xlsx` veya `.csv`) bu klasöre koyun.
-2. Çalıştırın:
+Yayın listenizi (`.xlsx` veya `.csv`) bu klasöre koyun, sonra:
 
 ```bash
 python indir.py
 ```
 
-3. Açılan Chrome penceresinde **kurumsal girişinizi yapın** (YTÜ / Duke).
-   Bittiğinde terminale dönüp **ENTER**'a basın.
-4. Program listeyi baştan sona indirir. PDF'ler `PDF/` klasörüne düşer.
+Açılan Chrome'da **kurumsal girişinizi yapın**, terminale dönüp **ENTER**'a basın.
+Gerisi kendiliğinden akar. PDF'ler `PDF/` klasörüne düşer.
 
-Giriş bir kez yapılır; sonraki çalıştırmalarda hatırlanır.
-Yeniden giriş yapmak isterseniz: `python indir.py --giris`
+Giriş bir kez yapılır, sonraki çalıştırmalarda hatırlanır.
+Yeniden giriş: `python indir.py --giris`
 
 ---
 
-## Önemli: neden yavaş indiriyor?
+## ⚠️ Önce bunu okuyun: neden yavaş indiriyor?
 
-Program iki makale arasında **15–25 saniye bekler**. Bu kasıtlıdır.
+Program iki makale arasında **15–25 saniye bekler**. Bu bir hata değil, kasıtlı.
 
 Yayınevleri (özellikle Elsevier/ScienceDirect) toplu indirmeyi tespit ederse
 **tek bir hesabı değil, üniversitenin tüm IP bloğunu** erişime kapatır.
-Bekleme süresi hem sizi hem kurumu korur. **Düşürmeyin.**
+Bu bekleme hem sizi hem kurumu korur. **Düşürmeyin.**
 
-650 yayın için ~3 saat sürer. Arka planda çalışmaya bırakabilirsiniz.
+650 yayın için ~3 saat sürer. Arka planda çalışmaya bırakabilirsiniz;
+bilgisayarı kapatırsanız kaldığı yerden devam eder.
+
+Ayrıca bu program **ScienceDirect, Springer, Wiley, IEEE, ACS, SAGE, Taylor &
+Francis, IOP, AIP** sitelerine kendi başına hiç istek atmaz. Bu sitelere
+yalnızca *siz giriş yaptıktan sonra*, sizin tarayıcı oturumunuz üzerinden
+gidilir.
 
 ---
 
-## Özellikler
+## Elsevier makaleleri (en büyük blok)
+
+Listelerin çoğunda ağırlık Elsevier'dedir (bizim listede 737 yayının 312'si).
+Bunlar için **yayınevinin kendi onayladığı** resmî yol var — kazıma değil,
+o yüzden kurum engellenmez.
+
+**1. Ücretsiz API anahtarı alın** (~3 dakika)
+
+https://dev.elsevier.com/apikey/manage → kurumsal e-postanızla giriş →
+"Create API Key" → bir isim verin (ör. `YTU literature review`)
+
+**2. Anahtarı tanımlayın**
+
+```bash
+setx ELSEVIER_API_KEY "buraya_anahtariniz"
+```
+
+Terminali kapatıp yeniden açın.
+
+**3. Kampüs ağından veya YTÜ VPN'i açıkken çalıştırın**
+
+```bash
+python elsevier_indir.py
+```
+
+Yetkilendirme kurumun aboneliğine göre IP üzerinden yapılır, o yüzden
+kampüs ağı veya VPN şart.
+
+---
+
+## Betikler
+
+| Dosya | Ne işe yarar |
+|---|---|
+| `indir.py` | **Ana program.** Kurumsal erişiminizle indirir |
+| `acik_erisim_indir.py` | Açık erişim kopyalarını tarar ve indirir (erişim gerekmez) |
+| `elsevier_indir.py` | Elsevier resmî TDM API'si ile indirir |
+| `birlestir.py` | Birden çok listeyi tek dosyada birleştirir, mükerrerleri ayıklar |
+| `rapor.py` | `RAPOR.xlsx` üretir: ne indi, ne inmedi, neden |
+| `01_cozumle.py` | Açık erişim adres çözümleyici (diğerleri bunu kullanır) |
+| `02_indir.py` | İndirme motoru + güvenlik filtresi (diğerleri bunu kullanır) |
+
+### Önerilen sıra
+
+```bash
+python birlestir.py           # listeleri birleştir (birden fazlaysa)
+python acik_erisim_indir.py   # bedava olanları topla
+python elsevier_indir.py      # Elsevier'leri resmî API ile al
+python indir.py               # kalanları kendi erişiminizle
+python rapor.py               # ne eksik kaldı, RAPOR.xlsx'e bak
+```
+
+---
+
+## Neleri kendiliğinden halleder
 
 | | |
 |---|---|
 | **Kaldığı yerden devam** | Yarıda keserseniz tekrar çalıştırın, inenleri atlar |
-| **CAPTCHA'yı atlar** | "İnsan olduğunuzu doğrulayın" ekranında sizi bekletmez, geçer |
+| **CAPTCHA'yı atlar** | "İnsan olduğunuzu doğrulayın" ekranında sizi bekletmez |
+| **Mükerrer denetimi** | Aynı dosyanın iki kayda inmesini MD5 ile yakalar |
+| **Bozuk dosya denetimi** | `%PDF` imzası ve boyut kontrolü; HTML'i PDF diye kaydetmez |
+| **Sertifika sorunu** | Üniversite depolarındaki hatalı SSL sertifikalarını aşar |
+| **İki format** | Zotero CSV ve ham Scopus Excel'i birlikte okur |
 | **Şifre saklamaz** | Giriş sizin tarayıcınızda kalır, program şifre görmez |
-| **Kayıt tutar** | `indirme_kaydi.csv` — neyin indiği, neyin inmediği ve nedeni |
-| **İki formatı da okur** | Zotero CSV ve ham Scopus Excel |
 
 ## Dosya adlandırma
 
 ```
 2019_Bejan_Constructal_law_of_design_and_evolution_ABC12345.pdf
- yıl  yazar  başlık                                    kayıt no
+ yıl  yazar  başlık                                     kayıt no
 ```
 
 ---
@@ -75,22 +139,27 @@ Bekleme süresi hem sizi hem kurumu korur. **Düşürmeyin.**
 | `pdf-baglantisi-yok` | Sayfada PDF linki yok | Aboneliğiniz kapsamıyor olabilir |
 | `CAPTCHA-atlandi` | Site bot doğrulaması istedi | Elle açıp indirin |
 | `pdf-degil(403)` | Erişim reddedildi | Kurumsal girişi kontrol edin |
-| `adres-yok` | Kayıtta DOI/link yok | Kütüphane talebi |
+| `guvenlik-durdurdu` | Paywall'lı yayınevi — kasıtlı atlandı | `indir.py` ile kendi girişinizden |
+| `adres-yok` | Kayıtta DOI/link yok | Kütüphane / ILL talebi |
+
+Toplu görmek için `python rapor.py` → **RAPOR.xlsx** → *Eksikler* sayfası.
+Her satırda DOI linki ve önerilen yol yazar.
 
 ---
 
-## Açık erişim ön taraması (isteğe bağlı)
+## Sorun giderme
 
-`acik_erisim_indir.py`, kurumsal erişim gerektirmeden, yayıncının/yazarın
-serbest bıraktığı kopyaları bulur (OpenAlex + Unpaywall + Semantic Scholar).
-Önce bunu çalıştırırsanız, ana programın indireceği liste kısalır:
-
+**`playwright` bulunamadı**
 ```bash
-python acik_erisim_indir.py
+pip install -r requirements.txt
+playwright install chromium
 ```
 
-Bu betik paywall'lı yayınevi sitelerine **hiç istek atmaz** — sadece
-açık erişim depolarına gider.
+**Chrome açılıyor ama giriş sayfası gelmiyor** → `python indir.py --giris`
+
+**Her makalede `pdf-degil(403)`** → Kurumsal oturum düşmüş. `--giris` ile tekrar girin.
+
+**Çok yavaş** → Kasıtlı. Bkz. yukarıdaki uyarı. Değiştirmeyin.
 
 ---
 

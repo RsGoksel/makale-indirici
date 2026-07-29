@@ -39,10 +39,12 @@ def hedefleri_hazirla():
         return json.loads(HEDEF.read_text(encoding="utf-8"))
     csv.field_size_limit(10**9)
     liste = next((q for q in sorted(BURADA.glob("*.csv"))
-                  if q.name not in ("tarayici_kaydi.csv", "indirme_kaydi.csv")), None)
+                  if q.name not in ("tarayici_kaydi.csv", "indirme_kaydi.csv",
+                                    "tum_kayitlar.csv")), None)
     if liste is None:
-        sys.exit("Liste (.csv) bulunamadi. CSV dosyanizi bu klasore koyun:\n  "
-                 + str(BURADA))
+        sys.exit("Liste (.csv) bulunamadi. Once 'python birlestir.py' calistirin "
+                 "ya da CSV dosyanizi bu klasore koyun:\n  " + str(BURADA))
+    print(f"Liste: {liste.name}")
     rows = list(csv.DictReader(open(liste, encoding="utf-8-sig")))
     anahtar = {C.temiz_doi(r["DOI"]).lower(): r for r in rows if C.temiz_doi(r["DOI"])}
     print(f"OpenAlex sorgulaniyor ({len(anahtar)} DOI)...")

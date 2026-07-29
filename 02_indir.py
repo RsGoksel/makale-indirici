@@ -167,7 +167,19 @@ def guvenli_getir(url, kalan_yonlendirme=6):
         if not kabul_edilir_pdf(su_an):
             return None, f"guvenlik-durdurdu({urlparse(su_an).netloc})"
         host_bekle(su_an)
-        c = OTURUM.get(su_an, timeout=ZAMAN_ASIMI, allow_redirects=False, stream=True)
+        try:
+            c = OTURUM.get(su_an, timeout=ZAMAN_ASIMI, allow_redirects=False,
+                           stream=True)
+        except requests.exceptions.SSLError:
+            # Universite depolarinda sertifika yanlis yapilandirmasi cok yaygin
+            # (hostname uyusmazligi, suresi gecmis zincir). Buraya sifre veya
+            # kisisel veri GONDERMIYORUZ - sadece herkese acik PDF cekiyoruz ve
+            # icerik ayrica %PDF imzasiyla dogrulaniyor. Bu yuzden bu tek
+            # durumda dogrulamayi dusurup tekrar deniyoruz.
+            import urllib3
+            urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+            c = OTURUM.get(su_an, timeout=ZAMAN_ASIMI, allow_redirects=False,
+                           stream=True, verify=False)
         if c.status_code in (301, 302, 303, 307, 308):
             hedef = c.headers.get("Location")
             if not hedef:
