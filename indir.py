@@ -131,6 +131,70 @@ async def captcha_mi(sayfa):
         return False
 
 
+async def erisim_testi(sayfa, ornek_doi):
+    """
+    Kurumsal erisim GERCEKTEN calisiyor mu? Tek bir makale uzerinde dener.
+    659 kaydi bosuna denemeden once bunu bilmek sart.
+    Doner: (basarili_mi, aciklama)
+    """
+    try:
+        await sayfa.goto(f"https://doi.org/{ornek_doi}", timeout=ZAMAN_ASIMI,
+                         wait_until="domcontentloaded")
+        await sayfa.wait_for_timeout(3000)
+    except Exception as e:
+        return False, f"sayfa acilamadi ({type(e).__name__})"
+
+    if await captcha_mi(sayfa):
+        return False, "site bot dogrulamasi istiyor"
+
+    try:
+        aday = await sayfa.evaluate(JS_PDF)
+    except Exception:
+        aday = None
+    if not aday:
+        return False, "sayfada PDF baglantisi yok (abonelik gorunmuyor)"
+
+    try:
+        c = await sayfa.request.get(urljoin(sayfa.url, aday), timeout=ZAMAN_ASIMI)
+        veri = await c.body()
+        if veri[:5].startswith(b"%PDF") and len(veri) > 20_000:
+            return True, f"PDF alindi ({len(veri)//1024} KB)"
+        return False, f"PDF gelmedi (HTTP {c.status})"
+    except Exception as e:
+        return False, f"indirme hatasi ({type(e).__name__})"
+
+
+async def girisi_bekle(sayfa, ornek_doi, azami_dk=15):
+    """
+    Kurumsal girisi bekler. input() KULLANMAZ - cunku bir yapay zeka
+    araci programi etkilesimsiz calistirdiginda input() aninda EOF alir
+    ve giris adimi sessizce atlanir. Bunun yerine erisimi periyodik olarak
+    SINAR; erisim acilinca kendiliginden devam eder.
+    """
+    print("\n" + "=" * 62)
+    print("  KURUMSAL GIRIS GEREKIYOR")
+    print("=" * 62)
+    print("  Acilan Chrome penceresinde YTU / Duke girisinizi yapin.")
+    print("  Giris tamamlaninca program KENDILIGINDEN devam eder;")
+    print("  buraya donup bir sey yapmaniza gerek yok.")
+    print(f"  (En fazla {azami_dk} dakika beklenecek)")
+    print("=" * 62 + "\n")
+
+    try:
+        await sayfa.goto("https://www.sciencedirect.com/", timeout=ZAMAN_ASIMI)
+    except Exception:
+        pass
+
+    for gecen in range(0, azami_dk * 60, 20):
+        await sayfa.wait_for_timeout(20_000)
+        ok, aciklama = await erisim_testi(sayfa, ornek_doi)
+        if ok:
+            print(f">> Erisim dogrulandi: {aciklama}\n")
+            return True
+        print(f"   ...bekleniyor ({gecen//60} dk) - {aciklama}")
+    return False
+
+
 async def tek_indir(sayfa, k):
     hedef = f"https://doi.org/{k['doi']}" if k["doi"] else k["url"]
     if not hedef:
@@ -215,21 +279,61 @@ async def main():
             args=["--disable-blink-features=AutomationControlled"])
         sayfa = tar.pages[0] if tar.pages else await tar.new_page()
 
-        if ilk_kurulum:
-            await sayfa.goto("https://www.sciencedirect.com/", timeout=ZAMAN_ASIMI)
-            print(">> Acilan pencerede KURUMSAL GIRIS yapin (YTU / Duke).")
-            print(">> Bitince buraya donup ENTER'a basin...")
-            input()
+        # --- ERISIM ON KONTROLU ---------------------------------------
+        # Listeden gercek bir abonelikli makale secip erisimi sinariz.
+        # Boylece 659 kaydi bosuna denemeyiz.
+        ornek = next((k["doi"] for k in kalan
+                      if (k["doi"] or "").startswith("10.1016")),
+                     next((k["doi"] for k in kalan if k["doi"]), None))
+        if ornek:
+            ok, aciklama = await erisim_testi(sayfa, ornek)
+            if not ok:
+                print(f"Kurumsal erisim goruntulenmedi ({aciklama}).")
+                ok = await girisi_bekle(sayfa, ornek)
+                if not ok:
+                    await tar.close()
+                    sys.exit(
+                        "\nKurumsal erisim kurulamadi - program durduruldu.\n"
+                        "659 kaydi bosuna denemektense burada durmak daha iyi.\n\n"
+                        "Yapilacaklar:\n"
+                        "  1. python indir.py --giris\n"
+                        "  2. Acilan Chrome'da YTU/Duke girisini tamamlayin\n"
+                        "  3. AYNI pencerede bir ScienceDirect makalesi acip\n"
+                        "     PDF'in gercekten indigini KENDINIZ dogrulayin\n"
+                        "  4. Dogruladiktan sonra program kendiliginden devam eder\n")
+            else:
+                print(f">> Kurumsal erisim dogrulandi: {aciklama}\n")
+        elif ilk_kurulum:
+            await girisi_bekle(sayfa, "10.1016/j.ijheatmasstransfer.2019.118472")
 
+        ust_uste_hata = 0
         for i, k in enumerate(kalan, 1):
             ad = dosya_adi(k)
             veri, sonuc = await tek_indir(sayfa, k)
             kb = 0
             if veri:
                 (PDF_DIZ / ad).write_bytes(veri); kb = len(veri) // 1024; ok += 1
+                ust_uste_hata = 0
                 print(f"[{i}/{len(kalan)}] OK {kb:6d}KB  {ad[:56]}")
             else:
+                ust_uste_hata += 1
                 print(f"[{i}/{len(kalan)}] -- {sonuc[:30]:30s} {(k['baslik'] or '')[:38]}")
+
+            # --- DEVRE KESICI ---
+            # Ust uste 15 basarisizlik = sistematik erisim sorunu.
+            # Saatlerce donup 659 satirlik hata listesi uretmektense dur.
+            if ust_uste_hata >= 15 and ok == 0:
+                print("\n" + "!" * 62)
+                print("  DURDURULDU: ust uste 15 basarisizlik, tek bir basari yok.")
+                print("  Bu bir tesadur degil - kurumsal erisim kurulmamis.")
+                print("!" * 62)
+                print("\n  Yapilacaklar:")
+                print("    1. python indir.py --giris")
+                print("    2. Acilan Chrome'da YTU/Duke girisini tamamlayin")
+                print("    3. Ayni pencerede bir ScienceDirect makalesi acin ve")
+                print("       PDF'in gercekten indigini KENDINIZ gorun")
+                print("    4. Sonra programi tekrar calistirin\n")
+                break
             yaz.writerow([k["no"], k["yil"], (k["yazar"] or "").split(";")[0],
                           k["baslik"], k["doi"], ad if veri else "", kb, sonuc])
             kutuk.flush()

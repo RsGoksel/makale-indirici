@@ -25,6 +25,15 @@ ve kurulumu yap. tum_kayitlar.csv listesindeki yayınların PDF'lerini indir.
 sen bekle. Şifremi sorma, sana vermeyeceğim.
 ```
 
+**Giriş nasıl çalışır:** Program açılışta gerçek bir makale üzerinde erişimi
+sınar. Erişim yoksa Chrome'u açıp bekler ve **20 saniyede bir tekrar dener** —
+siz girişi tamamladığınız anda kendiliğinden devam eder. Terminale dönüp
+ENTER'a basmanız gerekmez.
+
+Erişim kurulamazsa program **başlamadan durur**; 659 kaydı boşuna denemez.
+Ayrıca çalışma sırasında üst üste 15 başarısızlık olur ve tek bir başarı
+yoksa kendini durdurur.
+
 > **Şifrenizi hiçbir yapay zekâya vermeyin.** Bu programın şifreye ihtiyacı yok:
 > Chrome penceresi açılır, girişi *siz* yaparsınız, program o oturumu kullanır.
 > Şifre isteyen bir akış varsa yanlış bir şey oluyordur.
@@ -174,7 +183,19 @@ playwright install chromium
 
 **Chrome açılıyor ama giriş sayfası gelmiyor** → `python indir.py --giris`
 
-**Her makalede `pdf-degil(403)`** → Kurumsal oturum düşmüş. `--giris` ile tekrar girin.
+**Her makalede `pdf-degil(403)` / hiç PDF inmiyor**
+
+Kurumsal oturum kurulmamış demektir. Sırayla:
+
+1. `python indir.py --giris`
+2. Açılan Chrome'da YTÜ / Duke girişini tamamlayın
+3. **Aynı pencerede** bir ScienceDirect makalesi açıp PDF'in gerçekten
+   indiğini kendiniz görün — bu adımı atlamayın, asıl doğrulama budur
+4. Program erişimi kendiliğinden algılayıp devam eder
+
+Kampüs dışındaysanız **VPN açık olmalı**. Bazı kurumlarda erişim yalnızca
+kütüphane proxy'si üzerinden gelir; o durumda önce proxy adresinden bir
+makaleye girip oturumu açın.
 
 **Çok yavaş** → Kasıtlı. Bkz. yukarıdaki uyarı. Değiştirmeyin.
 
