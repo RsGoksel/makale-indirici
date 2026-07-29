@@ -231,7 +231,7 @@ async def tek_indir(sayfa, k):
         else:
             return None, f"CAPTCHA-atlandi({urlparse(sayfa.url).netloc})"
 
-    # 3) PDF adresini bul ve oturumla indir
+    # 3) PDF adresini bul
     try:
         aday = await sayfa.evaluate(JS_PDF)
     except Exception:
@@ -239,14 +239,53 @@ async def tek_indir(sayfa, k):
     if not aday:
         return None, "pdf-baglantisi-yok"
     aday = urljoin(sayfa.url, aday)
+
+    # --- 3a) SAYFA ICINDEN fetch ------------------------------------------
+    # sayfa.request.get() tarayicinin cerezlerini tasir ama render/JS
+    # katmanindan gecmez; ScienceDirect gibi siteler bunu ayirt edip 403
+    # doner. Ayni istegi sayfanin KENDI JS baglaminda yapmak, gercek
+    # kullanicinin tarayicisindan gitmesi demektir.
     try:
-        c = await sayfa.request.get(aday, timeout=ZAMAN_ASIMI)
-        veri = await c.body()
-        if veri[:5].startswith(b"%PDF") and len(veri) > 20_000:
-            return veri, "ok"
-        return None, f"pdf-degil({c.status})"
-    except Exception as e:
-        return None, f"hata:{type(e).__name__}"
+        b64 = await sayfa.evaluate("""async (u) => {
+            const r = await fetch(u, {credentials: 'include'});
+            if (!r.ok) return {hata: r.status};
+            const b = new Uint8Array(await r.arrayBuffer());
+            let s = ''; const yig = 8192;
+            for (let i = 0; i < b.length; i += yig)
+                s += String.fromCharCode.apply(null, b.subarray(i, i + yig));
+            return {veri: btoa(s)};
+        }""", aday)
+        if b64 and b64.get("veri"):
+            import base64
+            veri = base64.b64decode(b64["veri"])
+            if veri[:5].startswith(b"%PDF") and len(veri) > 20_000:
+                return veri, "ok"
+        durum = (b64 or {}).get("hata")
+    except Exception:
+        durum = None
+
+    # --- 3b) GERCEK TIKLAMA ------------------------------------------------
+    # Kullanicinin yaptigi seyin aynisi: indirme baglantisina tiklayip
+    # tarayicinin dosyayi indirmesini beklemek.
+    try:
+        async with sayfa.expect_download(timeout=30_000) as inis:
+            await sayfa.evaluate("""(u) => {
+                const a = [...document.querySelectorAll('a')]
+                    .find(x => x.href === u) ||
+                    Object.assign(document.createElement('a'),
+                                  {href: u, download: ''});
+                document.body.appendChild(a); a.click();
+            }""", aday)
+        d = await inis.value
+        p = await d.path()
+        if p:
+            veri = Path(p).read_bytes()
+            if veri[:5].startswith(b"%PDF") and len(veri) > 20_000:
+                return veri, "ok"
+    except Exception:
+        pass
+
+    return None, f"pdf-degil({durum or 'engellendi'})"
 
 
 # ------------------------------------------------------------------------ ana
