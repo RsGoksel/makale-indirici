@@ -3,9 +3,9 @@ chrome_profili/
 *.log
 indirme_kaydi.csv
 tarayici_kaydi.csv
-cozum.jsonl
+paralel_kaydi.csv
+cozum*.jsonl
 oa_hedefler.json
-*.xlsx
-*.csv
-!ornek_liste.csv
+tarayici_gerekenler.json
+RAPOR.xlsx
 __pycache__/
