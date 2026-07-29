@@ -13,18 +13,35 @@ Tek tek tıklamak yerine listeyi verip bırakıyorsunuz.
 
 ---
 
-## Hızlı başlangıç
+## Yapay zekâya verilecek hazır komut
+
+Claude Code / Codex gibi bir araca şunu yapıştırmanız yeterli:
+
+```
+https://github.com/RsGoksel/makale-indirici reposunu klonla, README'yi oku
+ve kurulumu yap. tum_kayitlar.csv listesindeki yayınların PDF'lerini indir.
+Önce acik_erisim_indir.py ile bedava olanları topla, sonra indir.py'yi
+çalıştır — o aşamada Chrome açılacak, kurumsal girişi BEN yapacağım,
+sen bekle. Şifremi sorma, sana vermeyeceğim.
+```
+
+> **Şifrenizi hiçbir yapay zekâya vermeyin.** Bu programın şifreye ihtiyacı yok:
+> Chrome penceresi açılır, girişi *siz* yaparsınız, program o oturumu kullanır.
+> Şifre isteyen bir akış varsa yanlış bir şey oluyordur.
+
+**Liste hazır geliyor:** `tum_kayitlar.csv` (737 benzersiz yayın) repoda mevcut.
+Ham hâlleri `liste/` klasöründe. Kendi listenizi kullanacaksanız `.xlsx`/`.csv`
+dosyanızı ana klasöre koyup `python indir.py dosyaadi.xlsx` deyin.
+
+---
+
+## Hızlı başlangıç (elle)
 
 ```bash
 git clone https://github.com/RsGoksel/makale-indirici
 cd makale-indirici
 pip install -r requirements.txt
 playwright install chromium
-```
-
-Yayın listenizi (`.xlsx` veya `.csv`) bu klasöre koyun, sonra:
-
-```bash
 python indir.py
 ```
 
@@ -160,6 +177,19 @@ playwright install chromium
 **Her makalede `pdf-degil(403)`** → Kurumsal oturum düşmüş. `--giris` ile tekrar girin.
 
 **Çok yavaş** → Kasıtlı. Bkz. yukarıdaki uyarı. Değiştirmeyin.
+
+---
+
+## İlgili proje
+
+Bot koruması (Cloudflare, "insan olduğunuzu doğrulayın" ekranları) yüzünden
+inmeyen sayfalar için gelişmiş bir tarayıcı otomasyonu isterseniz:
+
+**MechCP** — https://github.com/RsGoksel/MechCP
+
+Stealth tarayıcı MCP sunucusu; JS doğrulaması gerektiren sitelerde bu repodaki
+`acik_erisim_indir.py`'nin yapamadığını yapabilir. İsteğe bağlıdır, bu program
+onsuz da çalışır.
 
 ---
 
